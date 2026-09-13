@@ -129,26 +129,8 @@ shift
 goto parse_args
 :end_parse
 
-REM Run data extraction unless skipped
-if !SKIP_EXTRACT!==0 (
-    echo ================================================================================
-    echo STEP 0: DATA EXTRACTION
-    echo ================================================================================
-    echo.
-    echo [STEP 0: DATA EXTRACTION] >> "%LOG_FILE%"
-
-    %PYTHON_CMD% -m codes.extract_data
-    if !ERRORLEVEL! NEQ 0 (
-        echo [ERROR] Data extraction failed! >> "%LOG_FILE%"
-        echo [ERROR] Data extraction failed!
-        exit /b 1
-    )
-) else (
-    echo [INFO] Skipping data extraction (--skip-extract flag detected)
-    echo [INFO] Skipping data extraction >> "%LOG_FILE%"
-)
-
-REM Run setup unless skipped
+REM Run setup FIRST: it installs the dependencies that extraction imports
+REM (codes.extract_data -> codes.generate_boxes_polygons -> pandas).
 if !SKIP_SETUP!==0 (
     echo ================================================================================
     echo STEP 1: ENVIRONMENT SETUP
@@ -167,13 +149,32 @@ if !SKIP_SETUP!==0 (
     echo [INFO] Skipping setup >> "%LOG_FILE%"
 )
 
+REM Run data extraction unless skipped
+if !SKIP_EXTRACT!==0 (
+    echo ================================================================================
+    echo STEP 2: DATA EXTRACTION
+    echo ================================================================================
+    echo.
+    echo [STEP 2: DATA EXTRACTION] >> "%LOG_FILE%"
+
+    %PYTHON_CMD% -m codes.extract_data
+    if !ERRORLEVEL! NEQ 0 (
+        echo [ERROR] Data extraction failed! >> "%LOG_FILE%"
+        echo [ERROR] Data extraction failed!
+        exit /b 1
+    )
+) else (
+    echo [INFO] Skipping data extraction (--skip-extract flag detected)
+    echo [INFO] Skipping data extraction >> "%LOG_FILE%"
+)
+
 REM Run pipeline
 echo.
 echo ================================================================================
-echo STEP 2: RUNNING TRAINING PIPELINE
+echo STEP 3: RUNNING TRAINING PIPELINE
 echo ================================================================================
 echo.
-echo [STEP 2: RUNNING TRAINING PIPELINE] >> "%LOG_FILE%"
+echo [STEP 3: RUNNING TRAINING PIPELINE] >> "%LOG_FILE%"
 
 %PYTHON_CMD% -m codes.main_pipeline !PIPELINE_ARGS!
 if %ERRORLEVEL% NEQ 0 (

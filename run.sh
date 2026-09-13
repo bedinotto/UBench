@@ -25,36 +25,49 @@ if ! command -v uv &> /dev/null; then
     source $HOME/.cargo/env
 fi
 
-# 2. Tell uv to automatically fetch Python 3.11 and create the .venv
-uv venv --python 3.11 .venv
+# 2. Tell uv to fetch Python 3.11 and create the .venv.
+#    --allow-existing REUSES an environment that is already there. Without it
+#    `uv venv` prompts and *replaces* the venv when a terminal is attached
+#    (destroying every installed dependency) and hard-errors when one is not,
+#    which `set -e` turns into an aborted run. Either way the script could not
+#    be run twice.
+uv venv --python 3.11 --allow-existing .venv
 
-# 3. Activate the environment
+# 3. Activate the environment and pin every later stage to its interpreter, so
+#    no step can silently execute against system Python. uv owns this venv
+#    end to end (CLAUDE.md §3.1) — creating a second one over the top with
+#    stdlib `python -m venv` only re-stamps pyvenv.cfg.
 source .venv/bin/activate
-
-# Check if Python 3 is available
-if ! command -v python3 &> /dev/null; then
-    echo -e "${RED}ERROR: Python 3 is not installed!${NC}"
-    echo "Please install UV to install Python 3.11 - see https://astral.sh/uv/install.sh"
-    exit 1
-fi
-
-# Look for specific compatible versions first
-if command -v python3.11 &>/dev/null; then
-    PYTHON_CMD="python3.11"
-elif command -v python3.10 &>/dev/null; then
-    PYTHON_CMD="python3.10"
-fi
-
-$PYTHON_CMD -m venv .venv
-source .venv/bin/activate
+PYTHON_CMD=".venv/bin/python"
 echo -e "${GREEN}✓${NC} Python 3 found: $($PYTHON_CMD --version)"
 
 export NO_ALBUMENTATIONS_UPDATE=1
 
-# Create a timestamp for this run and share it with the Python pipeline so
-# shell and Python use ONE run id — one outputs/<ts> and one logs/<ts> per
-# invocation (UB-14). Precedence in Python: --resume > UBENCH_RUN_ID > fresh.
-RUN_TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
+# Resolve this invocation's run id, mirroring Python's precedence exactly:
+# --resume > UBENCH_RUN_ID > fresh timestamp (UB-14). A resumed run MUST reuse
+# the resumed id here too — otherwise the shell writes console/setup/extract
+# logs into a fresh orphan logs/<ts> while Python writes the run's real
+# artifacts into logs/<resumed-id>, and the closing message points at the
+# empty dir (UB-34).
+resolve_run_id() {
+    local prev="" arg
+    for arg in "$@"; do
+        case "$arg" in
+            --resume=*)
+                printf '%s' "${arg#--resume=}"
+                return 0
+                ;;
+        esac
+        if [ "$prev" = "--resume" ]; then
+            printf '%s' "$arg"
+            return 0
+        fi
+        prev="$arg"
+    done
+    date +"%Y-%m-%d_%H-%M-%S"
+}
+
+RUN_TIMESTAMP=$(resolve_run_id "$@")
 export UBENCH_RUN_ID="${RUN_TIMESTAMP}"
 RUN_LOG_DIR="logs/${RUN_TIMESTAMP}"
 mkdir -p "${RUN_LOG_DIR}"
@@ -64,7 +77,7 @@ echo -e "${GREEN}✓${NC} Run ID: ${RUN_TIMESTAMP}"
 run_extract() {
     echo ""
     echo "================================================================================"
-    echo "STEP 0: DATA EXTRACTION"
+    echo "STEP 2: DATA EXTRACTION"
     echo "================================================================================"
     echo ""
 
@@ -96,7 +109,7 @@ run_setup() {
 run_pipeline() {
     echo ""
     echo "================================================================================"
-    echo "STEP 2: RUNNING TRAINING PIPELINE"
+    echo "STEP 3: RUNNING TRAINING PIPELINE"
     echo "================================================================================"
     echo ""
     
@@ -136,18 +149,24 @@ main() {
         esac
     done
     
-    # Run data extraction unless skipped
-    if [ "$SKIP_EXTRACT" = false ]; then
-        run_extract
-    else
-        echo -e "${YELLOW}Skipping data extraction (--skip-extract flag detected)${NC}"
-    fi
-    
-    # Run setup unless skipped
+    # Run setup FIRST: it installs the dependencies from the lockfile. Data
+    # extraction imports pandas (codes.generate_boxes_polygons), so running it
+    # before setup dies with ModuleNotFoundError on any environment that is not
+    # already provisioned. SetupManager.run() orders this the same way
+    # (install at its step 4, extract at its step 7).
     if [ "$SKIP_SETUP" = false ]; then
         run_setup
     else
         echo -e "${YELLOW}Skipping setup (--skip-setup flag detected)${NC}"
+    fi
+
+    # Run data extraction unless skipped. Idempotent: extract_all_data() skips
+    # ZIPs already unpacked and annotations already generated, so the pass
+    # setup itself made is simply confirmed here.
+    if [ "$SKIP_EXTRACT" = false ]; then
+        run_extract
+    else
+        echo -e "${YELLOW}Skipping data extraction (--skip-extract flag detected)${NC}"
     fi
     
     # Run pipeline with remaining arguments

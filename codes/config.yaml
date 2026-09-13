@@ -2,14 +2,14 @@
 
 paths:
   data_dir: "data"
-  processed_dir: "data/processed"
+  processed_dir: "data/processed_fix"
   output_dir: "outputs"
   log_dir: "logs"
 
 model:
   image_size: [256, 256]
   num_classes: 10
-  
+
 training:
   learning_rate: 1.0e-4
   num_epochs: 100

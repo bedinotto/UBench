@@ -75,6 +75,15 @@ MANUAL_OVERRIDE: dict[str, str | None] = {
     "fold_dificil": None,
 }
 
+# Linhas que entram na FIGURA da dissertação. Os oito critérios acima continuam
+# a ser avaliados e a tabela completa de candidatas continua a ser gravada em
+# `outputs/qualitative_candidates.csv`; a figura, porém, mostra três, porque
+# oito linhas em uma página A4 deixam rótulos e legenda ilegíveis no tamanho de
+# impressão. As três cobrem a amplitude do que a figura precisa mostrar: uma
+# frontal bem comportada, um perfil (onde UB-27 se manifesta) e o pior caso de
+# todo o conjunto de validação.
+FIG_SLOTS = ("frontal_curta_distancia", "perfil_43_marcos", "caso_falha")
+
 
 def load_sample(sample_id: str, metadata: pd.DataFrame, config):
     row = metadata.loc[metadata["sample_id"] == sample_id].iloc[0]
@@ -169,10 +178,12 @@ def main() -> None:
               f"MANUAL_OVERRIDE com um sample_id escolhido visualmente antes "
               f"de gerar a figura final.")
 
-    amostras = [(slot, sid) for slot, sid in picks.items() if sid is not None]
+    amostras = [(slot, picks[slot]) for slot in FIG_SLOTS if picks.get(slot) is not None]
     if not amostras:
         print("Nenhuma amostra selecionada — nada a plotar.")
         return
+    print(f"\nNa figura ({len(amostras)} linhas): {[s for s, _ in amostras]}")
+    print("As demais candidatas ficam em outputs/qualitative_candidates.csv.")
 
     # Carrega, por fold necessário, os 3 modelos (uma vez cada).
     needed_folds = sorted({fold_lookup[sid.split("/")[0]] for _, sid in amostras})

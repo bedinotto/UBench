@@ -80,23 +80,44 @@ class SetupManager:
         return True
 
     
-    def check_pip(self):
-        """Verify pip is available"""
-        print("\nChecking pip...")
-        
+    def check_installer(self):
+        """Verify the installer this setup actually uses is available.
+
+        Dependencies are installed with ``uv pip sync`` (T3.5/UB-20b), not with
+        pip. ``uv pip sync`` enforces the lockfile exactly and therefore
+        *uninstalls* pip and setuptools — neither is in the lock — so a venv
+        this script has already provisioned correctly has no pip at all.
+        Gating the run on pip made every second ``./run.sh`` invocation fail on
+        its own output. The gate stays hard (R4); it just points at the tool
+        that is genuinely required.
+
+        Returns:
+            bool: True when ``uv`` is available, False otherwise.
+        """
+        print("\nChecking installer...")
+
+        if not self._ensure_uv():
+            return False
+
+        result = subprocess.run(
+            ["uv", "--version"], capture_output=True, text=True, check=True
+        )
+        print(f"✅ uv available: {result.stdout.strip()}")
+
+        # pip is optional: uv-managed venvs do not ship it and nothing in this
+        # setup needs it. Reported only so the environment is fully described.
         try:
-            result = subprocess.run(
+            pip_version = subprocess.run(
                 [sys.executable, "-m", "pip", "--version"],
                 capture_output=True,
                 text=True,
-                check=True
+                check=True,
             )
-            print(f"✅ pip available: {result.stdout.strip()}")
-            return True
-        except subprocess.CalledProcessError:
-            print("❌ ERROR: pip is not available")
-            print("   Please install pip: https://pip.pypa.io/en/stable/installation/")
-            return False
+            print(f"   pip also present: {pip_version.stdout.strip()}")
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            print("   pip absent (not required — uv installs from the lockfile)")
+
+        return True
 
     def check_git_lfs(self):
         """Verify Git LFS is installed and large files are downloaded"""
@@ -148,21 +169,6 @@ class SetupManager:
         
         print("✅ Git LFS validation completed")
         return True
-    
-    def upgrade_pip(self):
-        """Upgrade pip to latest version"""
-        print("\nUpgrading pip...")
-        
-        try:
-            subprocess.run(
-                [sys.executable, "-m", "pip", "install", "--upgrade", "pip"],
-                check=True
-            )
-            print("✅ pip upgraded successfully")
-            return True
-        except subprocess.CalledProcessError as e:
-            print(f"⚠️  Warning: Could not upgrade pip: {e}")
-            return False
     
     def _detect_cuda_driver_version(self):
         """
@@ -546,16 +552,13 @@ class SetupManager:
         if not self.check_python_version():
             return False
         
-        # Step 2: Check pip
-        if not self.check_pip():
+        # Step 2: Check the installer. uv — not pip — installs from the lock.
+        if not self.check_installer():
             return False
         
         # Step 2.5: Check Git LFS
         if not self.check_git_lfs():
             return False
-        
-        # Step 3: Upgrade pip
-        self.upgrade_pip()
         
         # Step 4: Install the full environment from the lockfile. CPU is the
         # default path; a CUDA driver selects the matching wheel backend + lock.

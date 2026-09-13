@@ -363,7 +363,7 @@ run.sh / run.bat
     │
     ├──> codes/setup.py
     │    ├─ Check Python version
-    │    ├─ Check pip & Git LFS
+    │    ├─ Check installer (uv) & Git LFS
     │    ├─ Install deps from the lockfile (uv pip sync)
     │    ├─ Check CUDA (GPU path)
     │    └─ Create directories

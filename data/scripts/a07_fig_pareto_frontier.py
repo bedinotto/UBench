@@ -47,6 +47,20 @@ def load_final_miou(config, run_dir) -> dict:
     return out
 
 
+def gpu_name() -> str:
+    """Nome da GPU em que esta medição está sendo feita.
+
+    Lido do dispositivo, não escrito à mão: o rótulo do eixo declara uma
+    condição de medição e, se for digitado, pode divergir do hardware real —
+    foi exatamente o que aconteceu com o rótulo "A2" da versão anterior.
+    """
+    import torch
+
+    if not torch.cuda.is_available():
+        return "CPU"
+    return torch.cuda.get_device_name(0).replace("NVIDIA GeForce ", "")
+
+
 def probe_vram(config, device) -> dict:
     """Peak VRAM per architecture at the fixed probe batch (UB-10, M3).
 
@@ -86,8 +100,16 @@ def main() -> None:
         label = f"{nome}\n{v:.1f} MB" if v is not None else f"{nome}\nn/a (CPU)"
         plt.annotate(label, (x, y_mean), xytext=(8, 8), textcoords="offset points")
 
-    plt.axvline(30, ls="--", c="gray")  # limiar de referência p/ monitoramento contínuo — justifique no texto
-    plt.xlabel("Imagens por segundo (lote fixo=4, A2)")
+    # Limiar de referência para monitoramento contínuo (30 img/s), justificado
+    # na §5.6 da dissertação. Rotulado no gráfico: uma linha vertical sem
+    # legenda é ilegível para o leitor da figura isolada.
+    plt.axvline(30, ls="--", c="gray", label="Referência: 30 img/s")
+    # O rótulo do eixo nomeia a GPU efetivamente usada em TODAS as execuções
+    # deste projeto (Tab. 12 / hardware_profile.json). A versão anterior dizia
+    # "A2", placa que nunca esteve envolvida neste trabalho: era um resíduo do
+    # rascunho do script, não uma condição de medição real.
+    plt.legend(loc="lower left", fontsize="small")
+    plt.xlabel(f"Imagens por segundo (lote fixo=4, {gpu_name()})")
     plt.ylabel("mIoU (época final, média ± dp entre folds)")
     plt.title("Fronteira de compromisso: velocidade x acurácia x VRAM")
     out_path = IMG_DIR / "fig_pareto.pdf"

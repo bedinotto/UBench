@@ -55,9 +55,9 @@
     "semantic_hash": "5ba17fa1f3a8af3abe07bf1ea6f449bf"
   },
   "codes/setup.py": {
-    "mtime": 1784517688.4408693,
-    "ast_hash": "af7f1b35c7cc6a1729d44285d808caf5",
-    "semantic_hash": "af7f1b35c7cc6a1729d44285d808caf5"
+    "mtime": 1788054483.177064,
+    "ast_hash": "33f529b8efe175d249066e5db848a0e9",
+    "semantic_hash": ""
   },
   "codes/swin_unet_plus_plus.py": {
     "mtime": 1784517688.4408693,
@@ -115,9 +115,9 @@
     "semantic_hash": "348102b92b7bc8a38e5fc016f9b3b576"
   },
   "run.sh": {
-    "mtime": 1784679201.0933475,
-    "ast_hash": "470354af0ebc43ceb4fd85f414e67e2a",
-    "semantic_hash": "470354af0ebc43ceb4fd85f414e67e2a"
+    "mtime": 1788054298.886362,
+    "ast_hash": "333c70c905f8fe986c7932fb21649884",
+    "semantic_hash": ""
   },
   ".claude/CLAUDE.md": {
     "mtime": 1784210808.271899,
@@ -175,14 +175,14 @@
     "semantic_hash": "370798ef1019de8629b06310d89aee5d"
   },
   "CLAUDE.md": {
-    "mtime": 1786299397.410007,
-    "ast_hash": "744ac3c8334d07ea4b1281c317893c04",
-    "semantic_hash": "744ac3c8334d07ea4b1281c317893c04"
+    "mtime": 1788055276.1768346,
+    "ast_hash": "cbb96fe0c77c82fab220a44be9d5b79a",
+    "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1786299397.410007,
-    "ast_hash": "99be767fef30e0817f23cd0c72acc431",
-    "semantic_hash": "99be767fef30e0817f23cd0c72acc431"
+    "mtime": 1788055246.6519647,
+    "ast_hash": "8806c08a02036c446bef0dae54cd1c5e",
+    "semantic_hash": ""
   },
   "codes/config.yaml": {
     "mtime": 1784469049.1366313,
@@ -480,9 +480,9 @@
     "semantic_hash": "bb5a9dbae3744a21b078e3ace48f367a"
   },
   "data/scripts/a04_figs_qualitative_and_anomaly.py": {
-    "mtime": 1786299397.413007,
-    "ast_hash": "2e0d9a5bb7ec8c5ed9488987a00a1e56",
-    "semantic_hash": "2e0d9a5bb7ec8c5ed9488987a00a1e56"
+    "mtime": 1786408077.6024678,
+    "ast_hash": "bf22b54381d6623b266cfb522bfaddfa",
+    "semantic_hash": ""
   },
   "data/scripts/a05_distance_strata_and_pixels.py": {
     "mtime": 1786299397.413007,
@@ -495,9 +495,9 @@
     "semantic_hash": "3ccd7f248ee84bcd40770f530bac8332"
   },
   "data/scripts/a07_fig_pareto_frontier.py": {
-    "mtime": 1786299397.413007,
-    "ast_hash": "4e0338007017fb58f5633ae67d7fdf99",
-    "semantic_hash": "4e0338007017fb58f5633ae67d7fdf99"
+    "mtime": 1786399629.417204,
+    "ast_hash": "f2105561eddeef4ee2a365c719f6b4ee",
+    "semantic_hash": ""
   },
   "data/scripts/a08_boundary_metrics_hd95_nsd.py": {
     "mtime": 1786299397.413007,
@@ -630,9 +630,9 @@
     "semantic_hash": "507ae7e234bfae7a2e69aeb17e072419"
   },
   "data/scripts/README.md": {
-    "mtime": 1786299397.4120069,
-    "ast_hash": "2012a92a6e05fba7dd873e3a4d466c41",
-    "semantic_hash": "2012a92a6e05fba7dd873e3a4d466c41"
+    "mtime": 1786400449.3357797,
+    "ast_hash": "2014d7bb6c2cdd694006fd2b234ff68e",
+    "semantic_hash": ""
   },
   "docs/.polygon_baseline_sha256.txt": {
     "mtime": 1786299397.413007,
@@ -758,5 +758,15 @@
     "mtime": 1785582821.7282367,
     "ast_hash": "43ca2939d920f7e4b117cfac2b6d068d",
     "semantic_hash": "43ca2939d920f7e4b117cfac2b6d068d"
+  },
+  "codes/tests/test_entrypoint_bootstrap.py": {
+    "mtime": 1788054455.8100722,
+    "ast_hash": "67f622fcef46f20ddc260f9bd787ff74",
+    "semantic_hash": ""
+  },
+  "data/scripts/a14_classes_afetadas.py": {
+    "mtime": 1786400374.2904723,
+    "ast_hash": "6e6cb063471a9c2bad5aa153d0cbddf1",
+    "semantic_hash": ""
   }
 }

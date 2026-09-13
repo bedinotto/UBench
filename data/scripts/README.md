@@ -40,6 +40,7 @@ própria, é exatamente a classe de defeito de UB-02.
 | `a11_mask_defect_census.py` | Censo do defeito de derivação de máscaras sobre as 8074 imagens, a evidência de UB-27 | `outputs/mask_defect_census.csv`, `outputs/mask_defect_summary.json` |
 | `a12_figs_methodology.py` | As três figuras do capítulo de metodologia, a partir dos dados já processados | `img/fig_amostras_mascaras.pdf`, `img/fig_pixels_por_classe.pdf`, `img/fig_aumento_dados.pdf` |
 | `a13_landmark_side_evidence.py` | Deriva e valida a regra de lado visível do esquema de 43 marcos, a evidência de UB-29 | `outputs/landmark_side_evidence.json` |
+| `a14_classes_afetadas.py` | mIoU sob exclusão progressiva das quatro classes atingidas por UB-27/UB-30, e correlação área↔IoU sobre o corpus *versus* sobre o censo frontal não corrompido | só saída em texto (Tabs. 22 e 25 da dissertação) |
 
 ## Dependências entre eles
 
@@ -50,7 +51,8 @@ dependências reais são poucas:
 - `a05` precisa de `a09` (métricas por imagem);
 - `a07` precisa de `a02` (latência) e de `a10` (VRAM);
 - `a09` importa `evaluate_subject` de `a03`;
-- `a12` precisa de `a05` (contagem de pixels por classe).
+- `a12` precisa de `a05` (contagem de pixels por classe);
+- `a14` confere sua transcrição de área contra `a05` (`outputs/pixels_per_class.csv`) quando ele existe, e avisa quando não.
 
 Um script que não encontra a entrada de que precisa levanta `FileNotFoundError`
 nomeando qual rodar antes, em vez de seguir com valor padrão.
