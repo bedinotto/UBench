@@ -21,7 +21,7 @@ from codes.unified_data import Config
 from codes.naming import checkpoint_path, epoch_checkpoint_glob
 from codes.metrics import SegmentationMetrics
 from codes.config_schema import resolve_recipe
-from codes.utils import apply_normalization
+from codes.utils import apply_normalization, atomic_torch_save
 
 
 def _safe_filename(name: str) -> str:
@@ -309,6 +309,9 @@ class UnifiedTrainer:
         # Training time
         self.training_start_time = None
         self.training_end_time = None
+        # Training seconds spent in earlier, interrupted sessions (UB-37).
+        # None = resumed from a checkpoint that did not record it.
+        self._prior_elapsed_seconds: Optional[float] = 0.0
 
         # Checkpoint directory — lives inside the run-specific output directory
         self._checkpoint_dir = config.OUTPUT_DIR / "checkpoints"
@@ -444,6 +447,13 @@ class UnifiedTrainer:
         candidates = sorted(glob.glob(pattern))
         return Path(candidates[-1]) if candidates else None
 
+    def _elapsed_seconds(self) -> Optional[float]:
+        """Training seconds across all sessions; ``None`` when unknown (UB-37)."""
+        if self.training_start_time is None or self._prior_elapsed_seconds is None:
+            return None
+        end = self.training_end_time or time.time()
+        return self._prior_elapsed_seconds + (end - self.training_start_time)
+
     def save_checkpoint(self, epoch: int, train_loss: float, val_loss: float) -> Path:
         """
         Save a full training checkpoint at the end of *epoch* (0-indexed).
@@ -491,8 +501,12 @@ class UnifiedTrainer:
             # ── best-so-far trackers ──────────────────────────────────
             'best_val_loss': self.best_val_loss,
             'best_val_iou': self.best_val_iou,
+            # ── training time so far, over every session (UB-37) ──────
+            'elapsed_seconds': self._elapsed_seconds(),
         }
-        torch.save(checkpoint, ckpt_path)
+        # Atomic + flushed BEFORE the prune below: a power cut at any point
+        # leaves at least one complete checkpoint to resume from (UB-36).
+        atomic_torch_save(checkpoint, ckpt_path)
         print(f"  💾 Checkpoint saved: {ckpt_path.name}")
 
         # Prune old checkpoints, keep the last N
@@ -560,6 +574,10 @@ class UnifiedTrainer:
         # load fine; the key is simply no longer restored (T2.1).
         self.best_val_loss     = checkpoint.get('best_val_loss', float('inf'))
         self.best_val_iou      = checkpoint.get('best_val_iou', 0.0)
+
+        # Absent in pre-UB-37 checkpoints: the total is then unknown, and is
+        # reported as null rather than as the last session's share (R10).
+        self._prior_elapsed_seconds = checkpoint.get('elapsed_seconds')
 
         last_epoch: int = checkpoint['epoch']
         print(f"  ✅ Resumed at epoch {last_epoch + 1} "
@@ -775,7 +793,7 @@ class UnifiedTrainer:
                 model_path = checkpoint_path(self.config.OUTPUT_DIR,
                                              self.model_key, self.fold, "best")
                 model_path.parent.mkdir(parents=True, exist_ok=True)
-                torch.save(self.model.state_dict(), model_path)
+                atomic_torch_save(self.model.state_dict(), model_path)
                 print(f"  ✅ Saved best model (val mIoU={val_iou:.4f}) to: {model_path}")
 
             # ── Per-epoch checkpoint (full state — enables crash recovery) ──
@@ -785,12 +803,14 @@ class UnifiedTrainer:
             print("-" * 70)
 
         self.training_end_time = time.time()
-        training_duration = (self.training_end_time - self.training_start_time) / 60  # minutes
+        elapsed = self._elapsed_seconds()
+        duration_text = ("unknown (resumed from an older checkpoint)"
+                         if elapsed is None else f"{elapsed / 60:.1f} minutes")
 
         print(f"\n{'='*70}")
         print(f"✅ Training Completed: {self.model_name}")
         print(f"{'='*70}")
-        print(f"Training Duration: {training_duration:.1f} minutes")
+        print(f"Training Duration: {duration_text}")
         print(f"Best Val Loss:     {self.best_val_loss:.4f}")
         print(f"Best Val mIoU:     {self.best_val_iou:.4f}")
         print(f"{'='*70}\n")
@@ -851,7 +871,8 @@ class UnifiedTrainer:
         
         training_duration = None
         if self.training_start_time and self.training_end_time:
-            training_duration = (self.training_end_time - self.training_start_time) / 60
+            elapsed = self._elapsed_seconds()
+            training_duration = None if elapsed is None else elapsed / 60
         
         metrics = {
             "model_name": self.model_name,
