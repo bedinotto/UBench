@@ -201,6 +201,7 @@ if [ "$1" == "--help" ] || [ "$1" == "-h" ]; then
     echo "  --fail-fast               Abort on the first model/fold training failure"
     echo "  --resume RUN_ID           Reuse outputs/<RUN_ID> and logs/<RUN_ID> and continue"
     echo "                            from its checkpoints (overrides this script's run id)"
+    echo "  --folds N [N...]          Train only these folds (requires --skip-benchmark)"
     echo "  --help, -h                Show this help message"
     echo ""
     echo "Examples:"
