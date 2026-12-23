@@ -35,7 +35,8 @@ class HardwareProfile:
         self.ram_gb = ram_gb
         self.os_type = os_type or platform.system()  # fallback to live detection
         self.device = device
-        self.batch_sizes = self._calculate_batch_sizes()
+        self.batch_sizes = self._apply_batch_size_override(
+            self._calculate_batch_sizes())
         self.num_workers = self._calculate_workers()
 
     def _calculate_batch_sizes(self) -> Dict[str, int]:
@@ -79,6 +80,29 @@ class HardwareProfile:
             return {"unet": 32, "transunet": 24, "swin_unet_plus_plus": 20,
                     "swin_pretrained": 16, "transunet_pretrained": 12}
     
+    @staticmethod
+    def _apply_batch_size_override(batch_sizes: Dict[str, int]) -> Dict[str, int]:
+        """Pin batch sizes from ``UBENCH_BATCH_SIZES`` (UB-38).
+
+        Format: ``unet=8,transunet=6,swin_unet_plus_plus=6``. Batch size is
+        part of the training recipe, so jobs of one experiment that run on
+        different GPUs must not each take their own tier's value. Unknown keys
+        and malformed entries raise (R4).
+        """
+        raw = os.environ.get("UBENCH_BATCH_SIZES", "").strip()
+        if not raw:
+            return batch_sizes
+        pinned = dict(batch_sizes)
+        for entry in raw.split(","):
+            key, sep, value = entry.strip().partition("=")
+            if not sep or not value.isdigit() or int(value) < 1:
+                raise ValueError(f"UBENCH_BATCH_SIZES: expected key=N, got {entry!r}")
+            if key not in batch_sizes:
+                raise ValueError(f"UBENCH_BATCH_SIZES: unknown model {key!r}; "
+                                 f"expected one of {sorted(batch_sizes)}")
+            pinned[key] = int(value)
+        return pinned
+
     def _calculate_workers(self) -> int:
         """
         Calculate the optimal number of DataLoader prefetch workers.

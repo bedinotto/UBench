@@ -5,6 +5,7 @@ Consistent training loops, loss functions, and metrics for all models
 """
 
 import math
+import os
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -348,7 +349,14 @@ class UnifiedTrainer:
         - CPU or no CUDA  → None (AMP only works on CUDA).
         - GTX-class GPU   → None (no fp16 Tensor Cores; AMP = overhead with no gain).
         - RTX / A-series  → GradScaler (sm ≥ 7.5 with true Tensor Core support).
+        - UBENCH_AMP=0    → None on every GPU, so jobs split across machines
+          train in the same precision as the GTX reference card (UB-38).
         """
+        amp = os.environ.get("UBENCH_AMP", "auto").strip().lower()
+        if amp not in ("auto", "0"):
+            raise ValueError(f"UBENCH_AMP must be 'auto' or '0', got {amp!r}")
+        if amp == "0":
+            return None
         if not torch.cuda.is_available() or str(config.DEVICE) == 'cpu':
             return None
 

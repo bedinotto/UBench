@@ -128,6 +128,8 @@ def collect_run_metadata(config, run_id: str, models_to_train: list[str]) -> dic
             "normalization": config.PREPROCESSING.normalization,
             "fixed_range_celsius": list(config.PREPROCESSING.fixed_range_celsius),
         },
+        # Precision must match when a run is split across machines (UB-38).
+        "amp": os.environ.get("UBENCH_AMP", "auto"),
         "num_epochs": config.NUM_EPOCHS,
         "k_folds": config.K_FOLDS,
         "test_subjects": list(config.TEST_SUBJECTS),
@@ -172,7 +174,8 @@ class Pipeline:
     
     def __init__(self, models_to_train=None, skip_benchmark=False,
                  force_preprocess: bool = False, fail_fast: bool = False,
-                 resume: str | None = None):
+                 resume: str | None = None,
+                 folds: list[int] | None = None):
         """
         Initialize pipeline
 
@@ -188,7 +191,17 @@ class Pipeline:
                            ``logs/<run_id>`` directories are reused so the
                            trainers pick up their epoch checkpoints (UB-06).
                            None = start a fresh timestamped run.
+            folds: 1-based folds to train; None = all. A subset has no complete
+                           set of models to compare, so it requires
+                           ``skip_benchmark`` (UB-38).
         """
+        if folds is not None and not skip_benchmark:
+            raise ValueError(
+                "--folds trains only part of the cross-validation, so the "
+                "benchmark cannot run: add --skip-benchmark, and benchmark "
+                "with --resume <run_id> once every fold is present."
+            )
+        self.folds = folds
         self.models_to_train = models_to_train or ['unet', 'transunet', 'swin']
         self.skip_benchmark = skip_benchmark
         self.force_preprocess = force_preprocess
@@ -265,6 +278,10 @@ class Pipeline:
         metadata = collect_run_metadata(
             self.config, self.run_timestamp, self.models_to_train
         )
+        # Effective (possibly pinned) batch sizes and folds: with the precision
+        # above, what has to agree when a run is split across machines (UB-38).
+        metadata["batch_sizes"] = dict(self.hardware_profile.batch_sizes)
+        metadata["folds"] = self.folds
         metadata_path = self.run_log_dir / "run_metadata.json"
         with open(metadata_path, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=2)
@@ -412,7 +429,13 @@ class Pipeline:
         
         start_time = datetime.now()
         
-        for fold_idx in range(self.config.K_FOLDS):
+        folds = self.folds or list(range(1, self.config.K_FOLDS + 1))
+        invalid = [f for f in folds if not 1 <= f <= self.config.K_FOLDS]
+        if invalid:
+            raise ValueError(f"--folds {invalid} out of range; this run has "
+                             f"folds 1 to {self.config.K_FOLDS}")
+
+        for fold_idx in (f - 1 for f in folds):
             print(f"\n>>>> STARTING FOLD {fold_idx + 1}/{self.config.K_FOLDS} <<<<")
             
             # Train models based on selection
@@ -667,6 +690,14 @@ def main():
         help='Reuse outputs/<RUN_ID> and logs/<RUN_ID> from a previous run '
              'and continue training from its epoch checkpoints'
     )
+    parser.add_argument(
+        '--folds',
+        nargs='+',
+        type=int,
+        default=None,
+        help='Train only these folds, 1-based (requires --skip-benchmark); '
+             'lets one experiment be split across machines'
+    )
 
     args = parser.parse_args()
 
@@ -689,7 +720,8 @@ def main():
             skip_benchmark=args.skip_benchmark,
             force_preprocess=args.force_preprocess,
             fail_fast=args.fail_fast,
-            resume=args.resume
+            resume=args.resume,
+            folds=args.folds
         )
         success = pipeline.run()
     except Exception as e:  # noqa: BLE001
