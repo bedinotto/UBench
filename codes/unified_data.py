@@ -492,6 +492,10 @@ def _read_all_metadata(config: Config) -> pd.DataFrame:
     Applies the ``LIMIT_SAMPLES`` truncation here so that every consumer
     (fold-count resolution, loader creation, held-out test set) sees the same
     rows before any test-subject partitioning.
+
+    ``SAMPLES_PER_SUBJECT`` keeps the first N rows of *every* subject instead:
+    rows are grouped by subject, so on the real corpus a small
+    ``LIMIT_SAMPLES`` keeps only S1 and leave-subjects-out CV cannot run (UB-39).
     """
     metadata_path = config.PROCESSED_DIR / "metadata.csv"
     if not metadata_path.exists():
@@ -506,6 +510,10 @@ def _read_all_metadata(config: Config) -> pd.DataFrame:
     df = pd.read_csv(metadata_path)
     if 'LIMIT_SAMPLES' in os.environ:
         df = df.head(int(os.environ['LIMIT_SAMPLES']))
+    if 'SAMPLES_PER_SUBJECT' in os.environ:
+        df = (df.groupby('dataset', sort=False)
+                .head(int(os.environ['SAMPLES_PER_SUBJECT']))
+                .reset_index(drop=True))
     return df
 
 

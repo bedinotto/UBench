@@ -105,7 +105,7 @@ def _run_preprocessing(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(root)
     from codes.preprocess_data import preprocess_all_data
     preprocess_all_data()
-    return root / "data" / "processed" / "masks"
+    return root / Config.PROCESSED_DIR / "masks"
 
 
 def _assert_aligned(mask_path: Path) -> None:

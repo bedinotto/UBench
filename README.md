@@ -419,6 +419,7 @@ Both `run.bat` and `run.sh` accept the following flags:
 | `--skip-benchmark` | Skip the benchmarking step after training. |
 | `--epochs N` | Override `codes/config.yaml` and train for `N` epochs. |
 | `--resume RUN_ID` | Reuse `outputs/<RUN_ID>` and `logs/<RUN_ID>` from a previous run and continue from its checkpoints. |
+| `--folds N [N...]` | Train only these folds (1-based, requires `--skip-benchmark`), to split one run across machines. See [`docs/retraining_guide.md`](docs/retraining_guide.md). |
 | `-h`, `--help` | Show help. |
 
 **Examples:**

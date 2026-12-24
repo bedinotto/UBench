@@ -25,6 +25,7 @@ from codes.config_schema import (
     resolve_recipe,
 )
 from codes.naming import checkpoint_path
+from codes import unified_training
 from codes.unified_training import UnifiedTrainer, warmup_cosine_split
 
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config.yaml"
@@ -204,14 +205,14 @@ def test_best_selected_by_miou_not_loss(tmp_path, monkeypatch):
 
     best_path = str(checkpoint_path(tmp_path, "m", 1, "best"))
     saved_at = []
-    real_save = torch.save
+    real_save = unified_training.atomic_torch_save
 
-    def spy_save(obj, path, *a, **k):
+    def spy_save(obj, path):
         if str(path) == best_path:
             saved_at.append(t.best_val_iou)
-        return real_save(obj, path, *a, **k)
+        return real_save(obj, path)
 
-    monkeypatch.setattr(torch, "save", spy_save)
+    monkeypatch.setattr(unified_training, "atomic_torch_save", spy_save)
     t.train()
 
     # Best written once, at the mIoU-best epoch (0.5); epoch 1 (0.2) did not

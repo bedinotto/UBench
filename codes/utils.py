@@ -4,10 +4,37 @@ Utilities for Data Processing
 Shared functions for normalization, resizing, and bounding boxes.
 """
 
-from typing import Tuple
+import os
+from pathlib import Path
+from typing import Any, Tuple
 
 import cv2
 import numpy as np
+import torch
+
+
+def atomic_torch_save(obj: Any, path: Path) -> None:
+    """``torch.save`` that a crash or power cut can never leave half-written.
+
+    Writes to a sibling ``.tmp`` file, flushes it to the disk, then renames it
+    over ``path`` (atomic on POSIX and Windows). ``path`` therefore always
+    holds either the previous complete file or the new complete one (UB-36).
+    The ``.tmp`` suffix keeps leftovers out of the ``*.pth`` checkpoint globs.
+    """
+    path = Path(path)
+    tmp_path = path.with_name(path.name + ".tmp")
+    with open(tmp_path, "wb") as f:
+        torch.save(obj, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
+    if os.name == "posix":
+        # The rename itself lives in the directory entry: flush that too.
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
 
 
 def normalize_thermal(thermal_img: np.ndarray) -> np.ndarray:
