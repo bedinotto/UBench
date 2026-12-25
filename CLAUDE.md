@@ -202,6 +202,7 @@ Update the **Status** column as work lands (`OPEN → IN-PROGRESS → FIXED@<sha
 | UB-37 | Major | `unified_training.py:train`, `save_metrics` | **Training duration restarted at every resume.** An interrupted fold reported only its last session, and resuming a run overwrote every finished fold's `training_duration_minutes` with about 0. | FIXED (T5.6) — `elapsed_seconds` is accumulated in the checkpoint; older checkpoints without it report `null`, not a partial figure (R10). |
 | UB-38 | Method | `hardware_detector.py`, `unified_training.py:_build_scaler`, `main_pipeline.py` | **One experiment could not be split across machines fairly.** Batch size and AMP followed the GPU found (6 GB: 8/6/6; 24 GB: 32/24/20 with AMP), and folds could not be selected. | FIXED (T5.6) — `UBENCH_BATCH_SIZES`, `UBENCH_AMP=0` and `--folds` (requires `--skip-benchmark`); all recorded in `run_metadata.json`. Protocol: `docs/retraining_guide.md`. |
 | UB-39 | Minor | `unified_data.py:_read_all_metadata` | **The documented quick probe failed on the real corpus.** Rows are grouped by subject and S1 has 724, so `LIMIT_SAMPLES=20` kept one subject and leave-subjects-out CV raised. Invisible on the 4-frames-per-subject fixture. | FIXED (T5.6) — `SAMPLES_PER_SUBJECT=N` keeps N rows of every subject; `LIMIT_SAMPLES` is unchanged. |
+| UB-40 | Blocker | `hardware_detector.py:get_cuda_env_vars` | **A forced allocator option crashed training.** `PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:64` (128 from 8 GB up) was written on every GPU run, over any value the user exported. On the GTX 1660 Ti (driver 620.85.02, torch 2.5.1+cu121) the process died with SIGSEGV in `DeviceCachingAllocator::malloc` during the first backward pass, with no traceback. Replaying one short epoch of fold 1: U-Net crashed 2/2 at 64 and 1/1 at 128, TransUNet 1/1 at 64, Swin-UNet++ 0/1. With PyTorch's default allocator all three passed (U-Net 2/2, the others 1/1; training peaks 3737/3496/1985 MB). Why run `2026-07-25_10-55-17` did not hit it is unknown. | FIXED — the pipeline no longer sets the option, and an exported value is left alone. Two tests in `test_hardware_cpu.py` pin that on CPU; the crash itself needs a GPU to reproduce. Confirmed on the 1660 Ti by `SAMPLES_PER_SUBJECT=8 ./run.sh --epochs 1` (run `2026-12-24_23-13-54`): 15/15 trainings, benchmark with 3 rows, exit 0. The fixed-batch VRAM probe reads the same with and without the option. |
 
 ---
 
@@ -239,7 +240,7 @@ codes/tests/
 ├── __init__.py
 ├── conftest.py                 # synthetic_dataset fixture (§7.2), collect_ignore_glob, seeding
 ├── test_pipeline_smoke.py      # E2E gate — THE definition of "the repo works"
-├── test_hardware_cpu.py        # UB-23: CPU profile behind UBENCH_ALLOW_CPU=1 opt-in
+├── test_hardware_cpu.py        # UB-23: CPU profile behind UBENCH_ALLOW_CPU=1 opt-in; UB-40: allocator left alone
 ├── test_filenames.py           # UB-02: train↔benchmark path round-trip
 ├── test_splits.py              # UB-03/04: fold-count guard, subject exclusivity
 ├── test_preprocess_offsets.py  # UB-08: border-bbox mask alignment

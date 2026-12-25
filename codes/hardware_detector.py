@@ -353,17 +353,14 @@ class HardwareDetector:
             print(f"[OK] Hardware profile saved to: {filepath}")
     
     def get_cuda_env_vars(self) -> Dict[str, str]:
-        """Get recommended CUDA environment variables"""
-        env_vars = {
-            "CUDA_VISIBLE_DEVICES": "0",
-            "PYTORCH_CUDA_ALLOC_CONF": "max_split_size_mb:128",
-        }
-        
-        # Add more aggressive memory management for lower-end GPUs
-        if self.profile and self.profile.gpu_memory_gb < 8:
-            env_vars["PYTORCH_CUDA_ALLOC_CONF"] = "max_split_size_mb:64"
-        
-        return env_vars
+        """Get the CUDA environment variables the pipeline sets.
+
+        ``PYTORCH_CUDA_ALLOC_CONF`` is deliberately not among them (UB-40):
+        ``max_split_size_mb`` segfaulted torch 2.5.1+cu121 in the first
+        backward pass, and all three models train on 6 GB without it. A value
+        the user exports is left as it is.
+        """
+        return {"CUDA_VISIBLE_DEVICES": "0"}
 
 
 def detect_and_optimize(log_dir: str = "logs") -> 'HardwareProfile':
