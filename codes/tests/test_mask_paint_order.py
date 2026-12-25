@@ -1,4 +1,4 @@
-"""UB-42: the forehead must not erase the eyes, eyebrows or nose.
+"""UB-42: the forehead must not erase the features painted inside the face.
 
 ``create_segmentation_mask`` painted regions in class order, so ``Testa``
 (class 9) went last and won every overlap. In some frames the dataset's own
@@ -16,8 +16,9 @@ import pytest
 from codes.preprocess_manifest import MANIFEST_NAME, verify_preprocess_manifest
 from codes.unified_data import Config, MultiDirectoryDataLoader
 
+# Every region except the jaw outline and the forehead itself.
 _FEATURES = ["Sombrancelha esquerda", "Sombrancelha direita", "Nariz",
-             "Olho esquerdo", "Olho direito"]
+             "Olho esquerdo", "Olho direito", "Boca", "Labios"]
 
 
 def _rect(x0: int, y0: int, x1: int, y1: int) -> list[list[int]]:
@@ -34,13 +35,14 @@ def _paint(regions: dict, tmp_path, monkeypatch) -> tuple[np.ndarray, list[str]]
 
 
 def test_forehead_does_not_erase_the_features_under_it(tmp_path, monkeypatch):
-    boxes = {name: (10 + 16 * i, 40, 20 + 16 * i, 50)
+    boxes = {name: (8 + 12 * i, 40, 16 + 12 * i, 50)
              for i, name in enumerate(_FEATURES)}
     regions = {name: _rect(*box) for name, box in boxes.items()}
     regions["Testa"] = _rect(5, 5, 95, 60)      # reaches below eye level
 
     mask, names = _paint(regions, tmp_path, monkeypatch)
 
+    assert set(names[1:]) == {"Contorno inferior do Rosto", "Testa", *_FEATURES}
     for name, (x0, y0, x1, y1) in boxes.items():
         assert (mask[y0:y1 + 1, x0:x1 + 1] == names.index(name)).all(), name
     assert (mask[5:40, 5:96] == names.index("Testa")).all()
