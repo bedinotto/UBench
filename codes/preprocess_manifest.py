@@ -4,9 +4,10 @@ A standalone module (no dependency on ``unified_data`` — it is imported by bot
 ``preprocess_data`` and ``unified_data``, so it must not create an import cycle).
 
 ``data/processed/preprocess_manifest.json`` records the schema version the
-``.npy`` files were written under. Design (i) stores resized **Celsius**
-(``preprocess_version`` 2); legacy data baked per-image-minmax [0,1]
-(version 1, no manifest). The load-time guard rejects any data whose manifest
+``.npy`` files and masks were written under. Design (i) stores resized
+**Celsius** (since ``preprocess_version`` 2); legacy data baked
+per-image-minmax [0,1] (version 1, no manifest). Version 3 changed the masks:
+the forehead no longer covers the eyes and eyebrows (UB-42). The load-time guard rejects any data whose manifest
 is missing or a version mismatch, because the stored values would otherwise be
 silently misinterpreted (e.g. legacy [0,1] normalized as if it were Celsius).
 """
@@ -20,7 +21,8 @@ from typing import Sequence
 
 # Bumped to 2 in T3.4 (design (i)): .npy stores resized Celsius, normalization
 # applied at load time. Version 1 = legacy baked-normalized [0,1] (no manifest).
-PREPROCESS_VERSION = 2
+# Bumped to 3 for UB-42 (mask paint order), so old masks are not trained on.
+PREPROCESS_VERSION = 3
 MANIFEST_NAME = "preprocess_manifest.json"
 
 _REMEDY = ("Rebuild the processed data with `./run.sh --force-preprocess` "

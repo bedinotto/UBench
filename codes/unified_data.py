@@ -194,7 +194,10 @@ class MultiDirectoryDataLoader:
     Data loader that automatically discovers and loads from multiple dataset directories
     Supports S1, S2, S3, ..., S10 directory structure
     """
-    
+
+    # Large regions painted before the features inside the face (UB-42).
+    _PAINTED_FIRST = ("Contorno inferior do Rosto", "Testa")
+
     def __init__(self, config: Config):
         self.config = config
         self.datasets = {}  # Dictionary to store data from each directory
@@ -424,7 +427,14 @@ class MultiDirectoryDataLoader:
         regions = self.all_polygons[sample_id]
         offset_x, offset_y = offset
         
-        for region_idx, region_name in enumerate(self.config.REGION_NAMES[1:], 1):
+        # Large regions first (the sort is stable): the forehead polygon can
+        # reach eye level and must not cover the features there (UB-42).
+        # Class indices still come from REGION_NAMES.
+        paint_order = sorted(
+            enumerate(self.config.REGION_NAMES[1:], 1),
+            key=lambda item: item[1] not in self._PAINTED_FIRST,
+        )
+        for region_idx, region_name in paint_order:
             if region_name in regions:
                 polygon = np.array(regions[region_name])
                 polygon[:, 0] -= offset_x

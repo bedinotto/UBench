@@ -202,7 +202,7 @@ def test_profile_facing_image_right_labels_the_left_side(tmp_path: Path) -> None
 def test_lateral_pair_never_shares_coordinates(tmp_path: Path) -> None:
     """The failure mode UB-29 guards against must be impossible in any profile.
 
-    ``create_segmentation_mask`` paints in ``REGION_NAMES`` order, so two
+    ``create_segmentation_mask`` paints one region after another, so two
     regions holding identical coordinates means the later one erases the
     earlier and a class is absent from every profile frame.
     """
