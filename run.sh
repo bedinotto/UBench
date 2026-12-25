@@ -64,6 +64,11 @@ resolve_run_id() {
         fi
         prev="$arg"
     done
+    # An id exported by the caller names the run (UB-41).
+    if [ -n "${UBENCH_RUN_ID:-}" ]; then
+        printf '%s' "$UBENCH_RUN_ID"
+        return 0
+    fi
     date +"%Y-%m-%d_%H-%M-%S"
 }
 

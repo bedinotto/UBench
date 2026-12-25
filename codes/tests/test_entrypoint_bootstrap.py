@@ -19,6 +19,7 @@ Two defects, both observed from a real ``./run.sh`` invocation:
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -197,12 +198,15 @@ def _shell_function(name: str, text: str) -> str:
     return text[start:end]
 
 
-def _run_id(*args: str) -> str:
+def _run_id(*args: str, exported: str | None = None) -> str:
     fn = _shell_function("resolve_run_id", RUN_SH.read_text())
     script = fn + '\nresolve_run_id "$@"\n'
+    env = {k: v for k, v in os.environ.items() if k != "UBENCH_RUN_ID"}
+    if exported is not None:
+        env["UBENCH_RUN_ID"] = exported
     out = subprocess.run(
         ["bash", "-c", script, "bash", *args],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, timeout=30, env=env,
     )
     assert out.returncode == 0, out.stderr
     return out.stdout.strip()
@@ -223,4 +227,22 @@ def test_resume_id_survives_other_flags():
 
 def test_without_resume_a_fresh_timestamp_is_minted():
     got = _run_id("--models", "unet")
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}", got), got
+
+
+# UB-41: the middle step of that precedence. run.sh overwrote an exported
+# UBENCH_RUN_ID with a timestamp, so the documented
+# `export UBENCH_RUN_ID=corrected-1; ./run.sh` could not later be continued
+# with `--resume corrected-1`.
+
+def test_exported_run_id_is_honoured():
+    assert _run_id("--models", "unet", exported="corrected-1") == "corrected-1"
+
+
+def test_resume_wins_over_an_exported_run_id():
+    assert _run_id("--resume", "my-run", exported="other") == "my-run"
+
+
+def test_empty_exported_run_id_counts_as_unset():
+    got = _run_id("--models", "unet", exported="")
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}", got), got
